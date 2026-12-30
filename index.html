@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculadora de Tiempo de Mantenimiento</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            slatebg: '#060b14',
+            panel: '#0f172a',
+            panelBorder: '#1e293b',
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Estilos base y scrollbar personalizado */
+    body {
+      background-color: #060b14;
+      background-image:
+        radial-gradient(at 0% 0%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+        radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.08) 0px, transparent 50%);
+      color: #f1f5f9;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+
+    .glass-card {
+      background: rgba(15, 23, 42, 0.78);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(51, 65, 85, 0.55);
+      box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.5);
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+
+    /* Animaciones suaves */
+    @keyframes fadeInUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeInUp 0.35s ease-out forwards;
+    }
+
+    /* Tooltip flotante para el diagrama Gantt */
+    #ganttTooltip {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+    }
+
+    /* Barra del Gantt */
+    .gantt-bar {
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .gantt-bar:hover {
+      transform: scaleY(1.18);
+      filter: brightness(1.18);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+  <!-- Contenedor de notificación Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-3 text-sm font-medium text-emerald-300 shadow-2xl backdrop-blur-md">
+    <svg class="h-5 w-5 text-emerald-400 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toastMsg">Resumen copiado al portapapeles</span>
+  </div>
+
+  <!-- Tooltip interactivo del Gantt -->
+  <div id="ganttTooltip" class="rounded-xl border border-slate-700 bg-slate-900/95 px-3.5 py-2.5 text-xs text-slate-200 shadow-2xl backdrop-blur-md max-w-xs">
+    <div id="ttTitle" class="font-bold text-white mb-1"></div>
+    <div id="ttTask" class="text-cyan-400 font-medium mb-1"></div>
+    <div id="ttTime" class="text-slate-300"></div>
+    <div id="ttDur" class="text-emerald-400 font-semibold mt-1"></div>
+  </div>
+
+  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+
+    <!-- Encabezado -->
+    <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 shadow-lg shadow-emerald-500/20">
+          <svg class="h-6 w-6 text-slate-950" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white sm:text-2xl">
+            Calculadora de Tiempo de Mantenimiento
+          </h1>
+          <p class="text-xs text-slate-400 sm:text-sm">
+            Análisis neto de mano de obra · Sin doble conteo de técnicos en paralelo
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 text-xs text-slate-400">
+        <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 font-medium text-emerald-300">
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          100% Local · GitHub Pages
+        </span>
+      </div>
+    </header>
+
+    <!-- Panel de entrada de datos -->
+    <section class="glass-card rounded-2xl p-4 sm:p-5 mb-6">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <label for="inputData" class="flex items-center gap-2 text-sm font-semibold text-slate-200">
+          <svg class="h-4 w-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+          </svg>
+          Pega aquí las filas de Excel o IBM Maximo
+        </label>
+        <span class="text-xs text-slate-400">
+          Cálculo automático al pegar (<kbd class="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] font-mono text-slate-300">Ctrl+V</kbd>)
+        </span>
+      </div>
+
+      <textarea
+        id="inputData"
+        rows="5"
+        placeholder="Pega aquí las filas copiadas desde Excel/Maximo (separadas por tabulación)...&#10;Ejemplo: 10	DALBARRACINE	DAVID ALBARRACIN ESTEBAN	N	24/12/2026	03:00 AM	3:50:00 a. m.	0:50	13114,51"
+        class="w-full rounded-xl border border-slate-700/80 bg-slate-950/80 p-3.5 font-mono text-xs text-slate-200 placeholder-slate-500 transition focus:border-emerald-500/70 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 sm:text-[13px]"
+      ></textarea>
+
+      <!-- Botones de acción -->
+      <div class="mt-3.5 flex flex-wrap items-center gap-2.5">
+        <button
+          id="btnCalcular"
+          onclick="procesarEntrada()"
+          class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-emerald-500/20 transition hover:brightness-110 active:scale-[0.98]"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          Calcular tiempos
+        </button>
+
+        <button
+          onclick="cargarEjemplo()"
+          class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-800/80 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-cyan-500/50 hover:bg-slate-800 hover:text-cyan-300"
+        >
+          <svg class="h-4 w-4 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          Cargar ejemplo (Bus eléctrico)
+        </button>
+
+        <button
+          id="btnCopiar"
+          onclick="copiarResumen()"
+          class="hidden inline-flex items-center gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2.5 text-sm font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+          </svg>
+          Copiar resumen
+        </button>
+
+        <button
+          onclick="limpiarTodo()"
+          class="ml-auto inline-flex items-center gap-2 rounded-xl border border-slate-700/80 bg-transparent px-4 py-2.5 text-sm font-medium text-slate-400 transition hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-300"
+        >
+          <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Limpiar
+        </button>
+      </div>
+
+      <!-- Mensaje de error inline (sin usar alert()) -->
+      <div id="errorBox" class="mt-3 hidden rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-rose-300"></div>
+    </section>
+
+    <!-- Sección de Resultados -->
+    <div id="resultados" class="hidden space-y-6 animate-fade-in">
+
+      <!-- Barra de filtros por Tarea -->
+      <div class="glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-400">Filtrar por Tarea:</span>
+          <div id="filtrosTarea" class="flex flex-wrap gap-1.5"></div>
+        </div>
+        <div id="rangoBadge" class="text-xs font-medium text-slate-300 bg-slate-900/90 border border-slate-700/80 px-3 py-1.5 rounded-lg"></div>
+      </div>
+
+      <!-- Tarjetas KPI -->
+      <section class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+        <!-- KPI 1: Tiempo efectivo real -->
+        <div class="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-5 border-emerald-500/30 xl:col-span-2">
+          <div class="absolute -right-4 -top-4 h-24 w-24 rounded-full bg-emerald-500/10 blur-2xl"></div>
+          <div class="flex items-center justify-between text-xs font-medium text-emerald-300 mb-2">
+            <span>Tiempo efectivo real</span>
+            <span class="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold">Sin solapes</span>
+          </div>
+          <div id="kpiEfectivo" class="text-3xl font-extrabold tracking-tight text-emerald-400 sm:text-4xl">0:00</div>
+          <div id="kpiEfectivoSub" class="mt-1.5 text-xs text-slate-400">0 minutos netos de intervención</div>
+        </div>
+
+        <!-- KPI 2: Horas-hombre -->
+        <div class="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-5">
+          <div class="text-xs font-medium text-cyan-300 mb-2">Horas-hombre totales</div>
+          <div id="kpiHombre" class="text-2xl font-bold tracking-tight text-cyan-400 sm:text-3xl">0:00</div>
+          <div id="kpiHombreSub" class="mt-1.5 text-xs text-slate-400">Suma individual</div>
+        </div>
+
+        <!-- KPI 3: Permanencia -->
+        <div class="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-5">
+          <div class="text-xs font-medium text-slate-300 mb-2">Permanencia total</div>
+          <div id="kpiPermanencia" class="text-2xl font-bold tracking-tight text-white sm:text-3xl">0:00</div>
+          <div id="kpiPermanenciaSub" class="mt-1.5 text-xs text-slate-400">Incluye tiempos muertos</div>
+        </div>
+
+        <!-- KPI 4: Paralelismo -->
+        <div class="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-5">
+          <div class="text-xs font-medium text-amber-300 mb-2">Paralelismo prom.</div>
+          <div id="kpiParalelismo" class="text-2xl font-bold tracking-tight text-amber-400 sm:text-3xl">0.00x</div>
+          <div id="kpiParalelismoSub" class="mt-1.5 text-xs text-slate-400">Técnicos / hora neta</div>
+        </div>
+
+        <!-- KPI 5: Costo estimado -->
+        <div class="glass-card relative overflow-hidden rounded-2xl p-4 sm:p-5">
+          <div class="text-xs font-medium text-purple-300 mb-2">Costo mano de obra</div>
+          <div id="kpiCosto" class="text-xl font-bold tracking-tight text-purple-300 sm:text-2xl">$0</div>
+          <div id="kpiTecnicosSub" class="mt-1.5 text-xs text-slate-400">0 técnicos · 0 filas</div>
+        </div>
+      </section>
+
+      <!-- Línea de Tiempo Visual (Gantt) -->
+      <section class="glass-card rounded-2xl p-4 sm:p-5">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-white flex items-center gap-2">
+              <svg class="h-5 w-5 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h10M4 18h14" />
+              </svg>
+              Línea de tiempo de intervención (Diagrama Gantt)
+            </h2>
+            <p class="text-xs text-slate-400 mt-0.5">
+              Pasa el cursor sobre cualquier barra para ver el detalle. Las columnas sombreadas indican tiempo efectivo sin solapamientos.
+            </p>
+          </div>
+          <div id="ganttLegend" class="flex flex-wrap items-center gap-3 text-xs text-slate-300"></div>
+        </div>
+
+        <div class="overflow-x-auto pb-2">
+          <div id="ganttContainer" class="min-w-[680px]"></div>
+        </div>
+      </section>
+
+      <!-- Gráficos interactivos con Chart.js -->
+      <section class="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <!-- Gráfico 1: Doughnut Efectivo vs Muerto -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm font-bold text-white mb-1">Efectivo vs. Tiempo muerto</h3>
+          <p class="text-xs text-slate-400 mb-4">Proporción dentro de la permanencia total</p>
+          <div class="relative h-60 w-full flex-1 flex items-center justify-center">
+            <canvas id="chartDistribucion"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 2: Horas-hombre por técnico -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm font-bold text-white mb-1">Horas-hombre por técnico</h3>
+          <p class="text-xs text-slate-400 mb-4">Aporte individual acumulado</p>
+          <div class="relative h-60 w-full flex-1">
+            <canvas id="chartTecnicos"></canvas>
+          </div>
+        </div>
+
+        <!-- Gráfico 3: Horas-hombre por Tarea -->
+        <div class="glass-card rounded-2xl p-4 sm:p-5 flex flex-col">
+          <h3 class="text-sm font-bold text-white mb-1">Horas-hombre por Tarea</h3>
+          <p class="text-xs text-slate-400 mb-4">Distribución por código de actividad</p>
+          <div class="relative h-60 w-full flex-1">
+            <canvas id="chartTareas"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tablas con pestañas -->
+      <section class="glass-card rounded-2xl overflow-hidden">
+        <div class="flex flex-wrap items-center gap-1 border-b border-slate-800 bg-slate-900/50 px-4 pt-3">
+          <button
+            id="tabBloques"
+            onclick="cambiarTab('bloques')"
+            class="rounded-t-xl border-b-2 border-emerald-400 bg-slate-800/70 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition"
+          >
+            Bloques continuos (<span id="countBloques">0</span>)
+          </button>
+          <button
+            id="tabRegistros"
+            onclick="cambiarTab('registros')"
+            class="rounded-t-xl border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200"
+          >
+            Registros procesados (<span id="countRegistros">0</span>)
+          </button>
+        </div>
+
+        <!-- Tabla 1: Bloques continuos -->
+        <div id="panelBloques" class="overflow-x-auto p-4">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                <th class="pb-3 pr-4 font-semibold">#</th>
+                <th class="pb-3 pr-4 font-semibold">Inicio del bloque</th>
+                <th class="pb-3 pr-4 font-semibold">Fin del bloque</th>
+                <th class="pb-3 pr-4 font-semibold">Duración</th>
+                <th class="pb-3 font-semibold">% del tiempo efectivo</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyBloques" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+          </table>
+        </div>
+
+        <!-- Tabla 2: Registros procesados -->
+        <div id="panelRegistros" class="hidden overflow-x-auto p-4">
+          <table class="w-full text-left text-sm">
+            <thead>
+              <tr class="border-b border-slate-800 text-xs uppercase tracking-wider text-slate-400">
+                <th class="pb-3 pr-3 font-semibold">#</th>
+                <th class="pb-3 pr-3 font-semibold">Tarea</th>
+                <th class="pb-3 pr-3 font-semibold">Técnico</th>
+                <th class="pb-3 pr-3 font-semibold">Inicio</th>
+                <th class="pb-3 pr-3 font-semibold">Fin</th>
+                <th class="pb-3 pr-3 font-semibold">Duración</th>
+                <th class="pb-3 font-semibold text-right">Costo est.</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRegistros" class="divide-y divide-slate-800/60 text-slate-200"></tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+
+    <!-- Pie de página -->
+    <footer class="mt-10 pb-4 text-center text-xs text-slate-500">
+      Calculadora de Tiempo de Mantenimiento · Procesamiento 100% en el navegador (sin envío de datos a servidores).
+    </footer>
+  </div>
+
+  <script>
+    // Estado global
+    let todosRegistros = [];
+    let filtroTareaActual = 'TODAS';
+    let resumenTextoActual = '';
+    let chartDistribucion = null;
+    let chartTecnicos = null;
+    let chartTareas = null;
+
+    // Paleta de colores consistente por Tarea
+    const COLORES_TAREA = [
+      { bg: 'bg-emerald-500', hex: '#10b981', text: 'text-emerald-300', badge: 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300' },
+      { bg: 'bg-cyan-500',    hex: '#06b6d4', text: 'text-cyan-300',    badge: 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300' },
+      { bg: 'bg-amber-500',   hex: '#f59e0b', text: 'text-amber-300',   badge: 'bg-amber-500/15 border-amber-500/30 text-amber-300' },
+      { bg: 'bg-purple-500',  hex: '#a855f7', text: 'text-purple-300',  badge: 'bg-purple-500/15 border-purple-500/30 text-purple-300' },
+      { bg: 'bg-rose-500',    hex: '#f43f5e', text: 'text-rose-300',    badge: 'bg-rose-500/15 border-rose-500/30 text-rose-300' },
+      { bg: 'bg-blue-500',    hex: '#3b82f6', text: 'text-blue-300',    badge: 'bg-blue-500/15 border-blue-500/30 text-blue-300' },
+    ];
+    const mapaColorTarea = {};
+
+    function obtenerColorTarea(tarea) {
+      if (!mapaColorTarea[tarea]) {
+        const idx = Object.keys(mapaColorTarea).length % COLORES_TAREA.length;
+        mapaColorTarea[tarea] = COLORES_TAREA[idx];
+      }
+      return mapaColorTarea[tarea];
+    }
+
+    // Cálculo instantáneo al pegar
+    document.getElementById('inputData').addEventListener('paste', () => {
+      setTimeout(() => {
+        procesarEntrada();
+      }, 60);
+    });
+
+    // Funciones de parseo de fecha, hora y número
+    function parseFecha(str) {
+      if (!str) return null;
+      const m = str.trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+      if (!m) return null;
+      const d = parseInt(m[1], 10);
+      const mes = parseInt(m[2], 10) - 1;
+      let anio = parseInt(m[3], 10);
+      if (anio < 100) anio += 2000;
+      if (mes < 0 || mes > 11 || d < 1 || d > 31) return null;
+      return { anio, mes, d };
+    }
+
+    function parseHora(str) {
+      if (!str) return null;
+      const s = str.trim().toLowerCase()
+        .replace(/\./g, '')
+        .replace(/\s+/g, ' ');
+      const m = s.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(am|pm|a m|p m)?$/);
+      if (!m) return null;
+      let h = parseInt(m[1], 10);
+      const min = parseInt(m[2], 10);
+      const seg = m[3] ? parseInt(m[3], 10) : 0;
+      const mer = m[4] ? m[4].replace(/\s/g, '') : '';
+      if (mer === 'pm' && h < 12) h += 12;
+      if (mer === 'am' && h === 12) h = 0;
+      if (h > 23 || min > 59 || seg > 59) return null;
+      return { h, min, seg };
+    }
+
+    function parseNumero(str) {
+      if (!str) return 0;
+      const limpio = str.trim().replace(/\$/g, '').replace(/\s/g, '');
+      // Si tiene coma como decimal (ej: 13114,51)
+      if (limpio.includes(',') && !limpio.includes('.')) {
+        return parseFloat(limpio.replace(',', '.')) || 0;
+      }
+      // Si tiene punto de miles y coma decimal (ej: 13.114,51)
+      if (limpio.includes('.') && limpio.includes(',')) {
+        return parseFloat(limpio.replace(/\./g, '').replace(',', '.')) || 0;
+      }
+      return parseFloat(limpio) || 0;
+    }
+
+    // Formateadores
+    function formatoDuracion(ms) {
+      const totalMin = Math.round(ms / 60000);
+      const horas = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      return `${horas}:${String(mins).padStart(2, '0')}`;
+    }
+
+    function formatoFechaHora(date) {
+      const d = String(date.getDate()).padStart(2, '0');
+      const m = String(date.getMonth() + 1).padStart(2, '0');
+      const y = date.getFullYear();
+      let h = date.getHours();
+      const min = String(date.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${d}/${m}/${y} ${String(h).padStart(2, '0')}:${min} ${ampm}`;
+    }
+
+    function formatoHoraCorta(date) {
+      let h = date.getHours();
+      const min = String(date.getMinutes()).padStart(2, '0');
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${min} ${ampm}`;
+    }
+
+    function formatoMoneda(valor) {
+      if (!valor || valor <= 0) return '$0';
+      return new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0
+      }).format(valor);
+    }
+
+    function mostrarError(msg) {
+      const box = document.getElementById('errorBox');
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+      } else {
+        box.textContent = msg;
+        box.classList.remove('hidden');
+      }
+    }
+
+    function mostrarToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2600);
+    }
+
+    // Procesar texto pegado
+    function procesarEntrada() {
+      const raw = document.getElementById('inputData').value;
+      const lineas = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const registros = [];
+
+      for (const linea of lineas) {
+        const cols = linea.split('\t').map(c => c.trim());
+        // Buscar dinámicamente la columna de fecha
+        let idxFecha = -1;
+        for (let i = 0; i < cols.length; i++) {
+          if (parseFecha(cols[i])) {
+            idxFecha = i;
+            break;
+          }
+        }
+        if (idxFecha === -1 || cols.length <= idxFecha + 2) continue;
+
+        const fecha = parseFecha(cols[idxFecha]);
+        const hIni = parseHora(cols[idxFecha + 1]);
+        const hFin = parseHora(cols[idxFecha + 2]);
+        if (!fecha || !hIni || !hFin) continue;
+
+        const inicio = new Date(fecha.anio, fecha.mes, fecha.d, hIni.h, hIni.min, hIni.seg);
+        const fin = new Date(fecha.anio, fecha.mes, fecha.d, hFin.h, hFin.min, hFin.seg);
+
+        // Si cruza la medianoche (ej: 11:20 PM -> 12:00 AM o 01:00 AM)
+        if (fin <= inicio) {
+          fin.setDate(fin.getDate() + 1);
+        }
+
+        // Extraer campos opcionales si están presentes
+        const tarea = (idxFecha >= 4 && cols[0]) ? cols[0] : (cols[0] && !parseFecha(cols[0]) ? cols[0] : 'General');
+        const codigoTec = (idxFecha >= 2 && cols[1]) ? cols[1] : '';
+        const nombreTec = (idxFecha >= 2 && cols[2]) ? cols[2] : (codigoTec || `Técnico ${registros.length + 1}`);
+        const tarifa = cols.length > idxFecha + 4 ? parseNumero(cols[idxFecha + 4]) : 0;
+        const durMs = fin - inicio;
+        const durHoras = durMs / 3600000;
+        const costo = tarifa > 0 ? tarifa * durHoras : 0;
+
+        registros.push({
+          tarea,
+          codigoTec,
+          nombreTec,
+          inicio,
+          fin,
+          durMs,
+          tarifa,
+          costo
+        });
+      }
+
+      if (registros.length === 0) {
+        mostrarError('No se detectaron filas válidas. Asegúrate de pegar columnas copiadas desde Excel con Fecha de inicio, Hora de inicio y Hora de finalización.');
+        document.getElementById('resultados').classList.add('hidden');
+        document.getElementById('btnCopiar').classList.add('hidden');
+        return;
+      }
+
+      mostrarError('');
+      todosRegistros = registros;
+      filtroTareaActual = 'TODAS';
+
+      construirFiltrosTarea();
+      renderizarDashboard();
+      document.getElementById('resultados').classList.remove('hidden');
+      document.getElementById('btnCopiar').classList.remove('hidden');
+    }
+
+    // Construir píldoras de filtro por Tarea
+    function construirFiltrosTarea() {
+      const tareas = [...new Set(todosRegistros.map(r => r.tarea))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+      const cont = document.getElementById('filtrosTarea');
+
+      const btnTodas = `
+        <button onclick="seleccionarFiltroTarea('TODAS')"
+          class="rounded-full px-3 py-1 text-xs font-semibold transition border ${filtroTareaActual === 'TODAS' ? 'bg-emerald-500 text-slate-950 border-emerald-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">
+          Todas (${todosRegistros.length})
+        </button>`;
+
+      const btns = tareas.map(t => {
+        const count = todosRegistros.filter(r => r.tarea === t).length;
+        const activo = filtroTareaActual === t;
+        return `
+          <button onclick="seleccionarFiltroTarea('${t.replace(/'/g, "\\'")}')"
+            class="rounded-full px-3 py-1 text-xs font-semibold transition border ${activo ? 'bg-cyan-500 text-slate-950 border-cyan-400' : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'}">
+            Tarea ${t} (${count})
+          </button>`;
+      }).join('');
+
+      cont.innerHTML = btnTodas + btns;
+    }
+
+    function seleccionarFiltroTarea(tarea) {
+      filtroTareaActual = tarea;
+      construirFiltrosTarea();
+      renderizarDashboard();
+    }
+
+    // Renderizado completo del dashboard según filtro activo
+    function renderizarDashboard() {
+      const registros = filtroTareaActual === 'TODAS'
+        ? [...todosRegistros]
+        : todosRegistros.filter(r => r.tarea === filtroTareaActual);
+
+      registros.sort((a, b) => a.inicio - b.inicio);
+
+      // Sumar horas-hombre y costo
+      const totalHombreMs = registros.reduce((acc, r) => acc + r.durMs, 0);
+      const totalCosto = registros.reduce((acc, r) => acc + r.costo, 0);
+      const tecnicosUnicos = new Set(registros.map(r => r.nombreTec)).size;
+
+      // Fusionar intervalos solapados
+      const fusionados = [];
+      for (const r of registros) {
+        if (fusionados.length === 0 || r.inicio > fusionados[fusionados.length - 1].fin) {
+          fusionados.push({ inicio: new Date(r.inicio), fin: new Date(r.fin) });
+        } else if (r.fin > fusionados[fusionados.length - 1].fin) {
+          fusionados[fusionados.length - 1].fin = new Date(r.fin);
+        }
+      }
+
+      const efectivoMs = fusionados.reduce((acc, b) => acc + (b.fin - b.inicio), 0);
+      const minInicio = registros[0].inicio;
+      const maxFin = fusionados[fusionados.length - 1].fin;
+      const permanenciaMs = Math.max(maxFin - minInicio, 1);
+      const muertoMs = Math.max(permanenciaMs - efectivoMs, 0);
+      const paralelismo = efectivoMs > 0 ? (totalHombreMs / efectivoMs) : 0;
+
+      // Actualizar KPIs
+      document.getElementById('kpiEfectivo').textContent = formatoDuracion(efectivoMs);
+      document.getElementById('kpiEfectivoSub').textContent = `${Math.round(efectivoMs / 60000)} minutos netos`;
+      document.getElementById('kpiHombre').textContent = formatoDuracion(totalHombreMs);
+      document.getElementById('kpiHombreSub').textContent = `${(totalHombreMs / 3600000).toFixed(2)} h totales`;
+      document.getElementById('kpiPermanencia').textContent = formatoDuracion(permanenciaMs);
+      document.getElementById('kpiPermanenciaSub').textContent = `${formatoDuracion(muertoMs)} tiempo muerto`;
+      document.getElementById('kpiParalelismo').textContent = `${paralelismo.toFixed(2)}x`;
+      document.getElementById('kpiParalelismoSub').textContent = `${tecnicosUnicos} técnicos únicos`;
+      document.getElementById('kpiCosto').textContent = formatoMoneda(totalCosto);
+      document.getElementById('kpiTecnicosSub').textContent = `${tecnicosUnicos} técnicos · ${registros.length} filas`;
+      document.getElementById('rangoBadge').textContent = `${formatoFechaHora(minInicio)} → ${formatoFechaHora(maxFin)}`;
+
+      // Preparar resumen para copiar
+      const etiquetaFiltro = filtroTareaActual === 'TODAS' ? 'Todas las tareas' : `Tarea ${filtroTareaActual}`;
+      resumenTextoActual =
+        `Resumen de Mantenimiento (${etiquetaFiltro})\n` +
+        `• Tiempo efectivo real (sin solapes): ${formatoDuracion(efectivoMs)} (${Math.round(efectivoMs / 60000)} min)\n` +
+        `• Horas-hombre totales: ${formatoDuracion(totalHombreMs)}\n` +
+        `• Tiempo total de permanencia: ${formatoDuracion(permanenciaMs)} (tiempo muerto: ${formatoDuracion(muertoMs)})\n` +
+        `• Paralelismo promedio: ${paralelismo.toFixed(2)}x (${tecnicosUnicos} técnicos, ${registros.length} registros)\n` +
+        (totalCosto > 0 ? `• Costo estimado MO: ${formatoMoneda(totalCosto)}\n` : '') +
+        `• Rango: ${formatoFechaHora(minInicio)} → ${formatoFechaHora(maxFin)}`;
+
+      renderizarGantt(registros, fusionados, minInicio, maxFin, permanenciaMs);
+      renderizarGraficos(efectivoMs, muertoMs, registros);
+      renderizarTablas(fusionados, efectivoMs, registros);
+    }
+
+    // Renderizar Diagrama Gantt interactivo en HTML/CSS
+    function renderizarGantt(registros, fusionados, minInicio, maxFin, permanenciaMs) {
+      const cont = document.getElementById('ganttContainer');
+      const legend = document.getElementById('ganttLegend');
+
+      // Leyenda por tarea
+      const tareasPresentes = [...new Set(registros.map(r => r.tarea))];
+      legend.innerHTML = tareasPresentes.map(t => {
+        const c = obtenerColorTarea(t);
+        return `<span class="inline-flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm ${c.bg}"></span>Tarea ${t}</span>`;
+      }).join('');
+
+      // Marcas del eje X (6 marcas uniformes)
+      let ticksHtml = '';
+      for (let i = 0; i <= 5; i++) {
+        const pct = (i / 5) * 100;
+        const fechaTick = new Date(minInicio.getTime() + (permanenciaMs * i / 5));
+        const align = i === 0 ? 'translate-x-0' : (i === 5 ? '-translate-x-full' : '-translate-x-1/2');
+        ticksHtml += `<div class="absolute top-0 text-[10px] font-medium text-slate-400 ${align}" style="left:${pct}%">${formatoHoraCorta(fechaTick)}</div>`;
+      }
+
+      // Bandas de fondo de tiempo efectivo
+      const bandasHtml = fusionados.map(b => {
+        const left = ((b.inicio - minInicio) / permanenciaMs) * 100;
+        const width = Math.max(((b.fin - b.inicio) / permanenciaMs) * 100, 0.3);
+        return `<div class="absolute inset-y-0 bg-emerald-500/10 border-x border-emerald-500/15" style="left:${left}%;width:${width}%"></div>`;
+      }).join('');
+
+      // Filas de técnicos
+      const filasHtml = registros.map((r, i) => {
+        const left = ((r.inicio - minInicio) / permanenciaMs) * 100;
+        const width = Math.max(((r.fin - r.inicio) / permanenciaMs) * 100, 0.8);
+        const color = obtenerColorTarea(r.tarea);
+        const nombreCorto = r.nombreTec.length > 26 ? r.nombreTec.substring(0, 24) + '…' : r.nombreTec;
+        const dataAttr = encodeURIComponent(JSON.stringify({
+          nombre: r.nombreTec,
+          tarea: `Tarea ${r.tarea}`,
+          rango: `${formatoFechaHora(r.inicio)} → ${formatoFechaHora(r.fin)}`,
+          dur: `Duración: ${formatoDuracion(r.durMs)} (${Math.round(r.durMs / 60000)} min)`
+        }));
+
+        return `
+          <div class="group flex items-center gap-3 py-1">
+            <div class="w-48 shrink-0 truncate text-right text-[11px] font-medium text-slate-300 group-hover:text-white" title="${r.nombreTec}">
+              ${nombreCorto}
+            </div>
+            <div class="relative h-6 flex-1 rounded-md bg-slate-900/70 overflow-hidden">
+              ${bandasHtml}
+              <div
+                class="gantt-bar absolute top-1 bottom-1 cursor-pointer rounded ${color.bg} shadow-sm"
+                style="left:${left}%;width:${width}%"
+                onmousemove="mostrarTooltipGantt(event, '${dataAttr}')"
+                onmouseleave="ocultarTooltipGantt()"
+              ></div>
+            </div>
+            <div class="w-12 shrink-0 text-right font-mono text-[11px] text-slate-400">
+              ${formatoDuracion(r.durMs)}
+            </div>
+          </div>`;
+      }).join('');
+
+      cont.innerHTML = `
+        <div class="flex items-center gap-3 mb-2">
+          <div class="w-48 shrink-0 text-right text-[10px] font-semibold uppercase tracking-wider text-slate-500">Técnico</div>
+          <div class="relative h-5 flex-1">${ticksHtml}</div>
+          <div class="w-12 shrink-0 text-right text-[10px] font-semibold uppercase tracking-wider text-slate-500">Dur.</div>
+        </div>
+        <div class="divide-y divide-slate-800/40">${filasHtml}</div>
+      `;
+    }
+
+    function mostrarTooltipGantt(e, encoded) {
+      const data = JSON.parse(decodeURIComponent(encoded));
+      const tt = document.getElementById('ganttTooltip');
+      document.getElementById('ttTitle').textContent = data.nombre;
+      document.getElementById('ttTask').textContent = data.tarea;
+      document.getElementById('ttTime').textContent = data.rango;
+      document.getElementById('ttDur').textContent = data.dur;
+      tt.style.opacity = '1';
+      tt.style.left = `${Math.min(e.clientX + 14, window.innerWidth - 260)}px`;
+      tt.style.top = `${Math.max(e.clientY - 80, 12)}px`;
+    }
+
+    function ocultarTooltipGantt() {
+      document.getElementById('ganttTooltip').style.opacity = '0';
+    }
+
+    // Renderizar gráficos con Chart.js
+    function renderizarGraficos(efectivoMs, muertoMs, registros) {
+      const gridColor = 'rgba(148, 163, 184, 0.1)';
+      const tickColor = '#94a3b8';
+
+      // Destruir instancias previas
+      if (chartDistribucion) chartDistribucion.destroy();
+      if (chartTecnicos) chartTecnicos.destroy();
+      if (chartTareas) chartTareas.destroy();
+
+      // 1. Doughnut: Efectivo vs Muerto
+      chartDistribucion = new Chart(document.getElementById('chartDistribucion'), {
+        type: 'doughnut',
+        data: {
+          labels: ['Tiempo efectivo', 'Tiempo muerto'],
+          datasets: [{
+            data: [+(efectivoMs / 3600000).toFixed(2), +(muertoMs / 3600000).toFixed(2)],
+            backgroundColor: ['#10b981', '#334155'],
+            borderColor: '#0f172a',
+            borderWidth: 3,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: '#cbd5e1', padding: 14, font: { size: 11 } } },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${ctx.raw} h`
+              }
+            }
+          }
+        }
+      });
+
+      // 2. Horizontal Bar: Horas-hombre por técnico
+      const mapTec = {};
+      for (const r of registros) {
+        mapTec[r.nombreTec] = (mapTec[r.nombreTec] || 0) + (r.durMs / 3600000);
+      }
+      const tecOrdenados = Object.entries(mapTec).sort((a, b) => b[1] - a[1]);
+
+      chartTecnicos = new Chart(document.getElementById('chartTecnicos'), {
+        type: 'bar',
+        data: {
+          labels: tecOrdenados.map(([n]) => n.length > 18 ? n.substring(0, 16) + '…' : n),
+          datasets: [{
+            label: 'Horas',
+            data: tecOrdenados.map(([, h]) => +h.toFixed(2)),
+            backgroundColor: 'rgba(6, 182, 212, 0.8)',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} h` } }
+          },
+          scales: {
+            x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } },
+            y: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 10 } } }
+          }
+        }
+      });
+
+      // 3. Bar: Horas-hombre por Tarea
+      const mapTarea = {};
+      for (const r of registros) {
+        mapTarea[r.tarea] = (mapTarea[r.tarea] || 0) + (r.durMs / 3600000);
+      }
+      const tareasOrd = Object.entries(mapTarea).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+
+      chartTareas = new Chart(document.getElementById('chartTareas'), {
+        type: 'bar',
+        data: {
+          labels: tareasOrd.map(([t]) => `Tarea ${t}`),
+          datasets: [{
+            label: 'Horas-hombre',
+            data: tareasOrd.map(([, h]) => +h.toFixed(2)),
+            backgroundColor: tareasOrd.map(([t]) => obtenerColorTarea(t).hex),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.raw} h` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: '#cbd5e1', font: { size: 11 } } },
+            y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    // Renderizar tablas
+    function renderizarTablas(fusionados, efectivoMs, registros) {
+      document.getElementById('countBloques').textContent = fusionados.length;
+      document.getElementById('countRegistros').textContent = registros.length;
+
+      document.getElementById('tbodyBloques').innerHTML = fusionados.map((b, i) => {
+        const dur = b.fin - b.inicio;
+        const pct = efectivoMs > 0 ? ((dur / efectivoMs) * 100).toFixed(1) : 0;
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 pr-4 font-mono text-xs text-slate-400">${i + 1}</td>
+            <td class="py-2.5 pr-4 font-medium">${formatoFechaHora(b.inicio)}</td>
+            <td class="py-2.5 pr-4 font-medium">${formatoFechaHora(b.fin)}</td>
+            <td class="py-2.5 pr-4">
+              <span class="rounded-md bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 font-mono text-xs font-semibold text-emerald-300">
+                ${formatoDuracion(dur)}
+              </span>
+            </td>
+            <td class="py-2.5">
+              <div class="flex items-center gap-2">
+                <div class="h-1.5 w-24 rounded-full bg-slate-800 overflow-hidden">
+                  <div class="h-full rounded-full bg-emerald-400" style="width:${pct}%"></div>
+                </div>
+                <span class="text-xs text-slate-400 font-mono">${pct}%</span>
+              </div>
+            </td>
+          </tr>`;
+      }).join('');
+
+      document.getElementById('tbodyRegistros').innerHTML = registros.map((r, i) => {
+        const c = obtenerColorTarea(r.tarea);
+        return `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2.5 pr-3 font-mono text-xs text-slate-400">${i + 1}</td>
+            <td class="py-2.5 pr-3">
+              <span class="rounded-md border px-2 py-0.5 text-xs font-semibold ${c.badge}">${r.tarea}</span>
+            </td>
+            <td class="py-2.5 pr-3 text-xs font-medium text-slate-200">${r.nombreTec}</td>
+            <td class="py-2.5 pr-3 text-xs text-slate-300 whitespace-nowrap">${formatoFechaHora(r.inicio)}</td>
+            <td class="py-2.5 pr-3 text-xs text-slate-300 whitespace-nowrap">${formatoFechaHora(r.fin)}</td>
+            <td class="py-2.5 pr-3 font-mono text-xs font-semibold text-cyan-300">${formatoDuracion(r.durMs)}</td>
+            <td class="py-2.5 font-mono text-xs text-right text-slate-300">${r.costo > 0 ? formatoMoneda(r.costo) : '—'}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    // Cambio de pestañas en tablas
+    function cambiarTab(tab) {
+      const esBloques = tab === 'bloques';
+      document.getElementById('panelBloques').classList.toggle('hidden', !esBloques);
+      document.getElementById('panelRegistros').classList.toggle('hidden', esBloques);
+
+      document.getElementById('tabBloques').className = esBloques
+        ? 'rounded-t-xl border-b-2 border-emerald-400 bg-slate-800/70 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition'
+        : 'rounded-t-xl border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200';
+
+      document.getElementById('tabRegistros').className = !esBloques
+        ? 'rounded-t-xl border-b-2 border-emerald-400 bg-slate-800/70 px-4 py-2.5 text-sm font-semibold text-emerald-300 transition'
+        : 'rounded-t-xl border-b-2 border-transparent px-4 py-2.5 text-sm font-medium text-slate-400 transition hover:text-slate-200';
+    }
+
+    // Copiar resumen usando document.execCommand('copy')
+    function copiarResumen() {
+      if (!resumenTextoActual) return;
+      const ta = document.createElement('textarea');
+      ta.value = resumenTextoActual;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        mostrarToast('Resumen copiado al portapapeles');
+      } catch (err) {
+        mostrarError('No se pudo copiar automáticamente.');
+      }
+      document.body.removeChild(ta);
+    }
+
+    // Cargar ejemplo realista de 16 filas (bus eléctrico, Dic 23-24, 2026)
+    function cargarEjemplo() {
+      document.getElementById('inputData').value = [
+        '10\tDALBARRACINE\tDAVID ALBARRACIN ESTEBAN\tN\t24/12/2026\t03:00 AM\t3:50:00 a. m.\t0:50\t13114,51',
+        '10\tBCUETOCHAMBOP\tBRAYAN ALEXIS CUETOCHAMBO P\tN\t24/12/2026\t04:20 AM\t04:30 AM\t0:10\t22708,44',
+        '10\tYGARZONP\tYESID ANDRES GARZON PLAZAS\tN\t24/12/2026\t06:10 AM\t06:50 AM\t0:40\t18166,31',
+        '10\tCCRUZP\tCESAR LEONARDO CRUZ PEÑA\tN\t24/12/2026\t07:00 AM\t09:00 AM\t2:00\t13114,51',
+        '10\tEREINAC\tEDISON RICARDO REINA CASTIL\tN\t24/12/2026\t07:00 AM\t08:00 AM\t1:00\t18166,31',
+        '10\tJMORAB\tJUAN CAMILO MORA BAUTISTA\tN\t24/12/2026\t07:00 AM\t09:00 AM\t2:00\t18166,31',
+        '10\tVTACHES\tVALENTINA NICOLL TACHE SEGU\tN\t24/12/2026\t07:00 AM\t09:00 AM\t2:00\t13114,51',
+        '10\tJZUNIGAS\tJONATHAN ANDRES ZUÑIGA SALA\tN\t24/12/2026\t08:00 AM\t09:00 AM\t1:00\t22708,44',
+        '30\tHARISMENDIA\tHERMAN LIZANDRO ARISMENDI A\tN\t24/12/2026\t08:00 AM\t08:30 AM\t0:30\t16263,87',
+        '40\tEREINAC\tEDISON RICARDO REINA CASTIL\tN\t24/12/2026\t08:00 AM\t09:00 AM\t1:00\t18166,31',
+        '10\tABASTOP\tANDRES FELIPE BASTO PENAGOS\tN\t24/12/2026\t08:20 AM\t08:50 AM\t0:30\t13114,51',
+        '10\tDCARDENASE\tDAVID ANDRES CARDENAS ERAZO\tN\t24/12/2026\t10:30 AM\t11:00 AM\t0:30\t27312,44',
+        '10\tARAMIREZA\tANDRES LEONARDO RAMIREZ ALV\tN\t23/12/2026\t11:20 PM\t11:40 PM\t0:20\t27312,44',
+        '20\tJHERNANDEZO\tJUAN DAVID HERNANDEZ ORJUEL\tN\t23/12/2026\t11:20 PM\t12:00 AM\t0:40\t13114,51',
+        '40\tBCUETOCHAMBOP\tBRAYAN ALEXIS CUETOCHAMBO P\tN\t23/12/2026\t11:20 PM\t01:00 AM\t1:40\t22708,44',
+        '40\tARAMIREZA\tANDRES LEONARDO RAMIREZ ALV\tN\t23/12/2026\t11:40 PM\t12:00 AM\t0:20\t27312,44'
+      ].join('\n');
+      procesarEntrada();
+    }
+
+    function limpiarTodo() {
+      document.getElementById('inputData').value = '';
+      document.getElementById('resultados').classList.add('hidden');
+      document.getElementById('btnCopiar').classList.add('hidden');
+      mostrarError('');
+      todosRegistros = [];
+    }
+  </script>
+</body>
+</html>
