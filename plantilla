@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcriptor MP Escalonado + Relevo</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #0f172a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #273549;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --warn: #f59e0b;
+      --info: #38bdf8;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 15px; margin-bottom: 14px;
+    }
+    .card h2 { margin: 0 0 10px; font-size: 0.98rem; color: var(--info); }
+    .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; margin-bottom: 10px; }
+    label { display: block; font-size: 0.77rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.86rem;
+    }
+    textarea { min-height: 70px; resize: vertical; }
+    .checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(185px, 1fr)); gap: 7px; }
+    .check {
+      display: flex; align-items: center; gap: 7px; background: var(--card-2);
+      border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.82rem; cursor: pointer;
+    }
+    .check input { width: auto; margin: 0; }
+    .bloque-orden {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; margin-bottom: 6px; font-size: 0.84rem;
+    }
+    .mini-btns { display: flex; gap: 5px; }
+    button {
+      border: none; border-radius: 8px; padding: 8px 12px;
+      font-weight: 600; font-size: 0.83rem; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #042f2e; }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-sec { background: var(--border); color: var(--text); }
+    .btn-sec:hover { background: #334155; }
+    .btn-mini { padding: 4px 8px; font-size: 0.76rem; background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .preview {
+      background: #060a14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem; white-space: pre-wrap; line-height: 1.45; min-height: 170px;
+    }
+    .pill {
+      display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 999px;
+      background: #0f172a; border: 1px solid var(--border); color: var(--info);
+    }
+    .hist-item, .banco-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; font-size: 0.81rem;
+    }
+    .hist-meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.75rem; margin-bottom: 4px; gap: 8px; }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--accent);
+      color: #042f2e; font-weight: 700; padding: 10px 14px; border-radius: 8px;
+      opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Transcriptor MP Escalonado + Relevo</h1>
+        <div class="sub">Checklist acumulativo (7.5k–120k), orden libre por bus, banco de variantes y paquete JSON para relevo semanal.</div>
+      </div>
+      <div class="actions" style="margin:0;">
+        <button class="btn-sec" onclick="exportarRelevo()">Exportar relevo (.json)</button>
+        <button class="btn-sec" onclick="document.getElementById('fileRelevo').click()">Importar relevo</button>
+        <input type="file" id="fileRelevo" accept=".json" style="display:none" onchange="importarRelevo(event)" />
+        <button class="btn-sec" onclick="exportarCSV()">CSV historial</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>1. Bus, kilometraje y relevo</h2>
+          <div class="row">
+            <div><label>Bus / Código</label><input id="bus" placeholder="634016" oninput="renderAll()" /></div>
+            <div>
+              <label>Preventivo (km)</label>
+              <select id="kmNivel" onchange="renderChecklist(); renderAll();">
+                <option value="7.5k">7.5k (Base)</option>
+                <option value="15k">15k (+Base)</option>
+                <option value="30k">30k (+Intermedio)</option>
+                <option value="60k">60k (+Profundo)</option>
+                <option value="120k">120k (+Mayor)</option>
+              </select>
+            </div>
+            <div><label>Horas reportadas</label><input id="horasMp" placeholder="ej. 6.5 h" oninput="renderAll()" /></div>
+            <div><label>Digitado por (iniciales)</label><input id="editor" placeholder="SD" oninput="renderAll()" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>2. Checklist acumulativo <span class="pill" id="pillKm">7.5k</span></h2>
+          <div class="checks" id="checksWrap"></div>
+        </div>
+
+        <div class="card">
+          <h2>3. Datos de batería y redacción</h2>
+          <div class="row">
+            <div><label>SOC (%)</label><input id="soc" placeholder="82" oninput="renderAll()" /></div>
+            <div><label>SOH (%)</label><input id="soh" placeholder="93" oninput="renderAll()" /></div>
+            <div><label>Delta V (mV)</label><input id="deltaV" placeholder="19" oninput="renderAll()" /></div>
+            <div>
+              <label>Variante de cierre</label>
+              <select id="variante" onchange="renderAll()">
+                <option value="estandar">Estándar técnico</option>
+                <option value="conciso">Conciso (planilla cargada)</option>
+                <option value="auditoria">Detalle auditoría/OT</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div><label>Novedades literales / orden del técnico</label><textarea id="novedades" placeholder="Pega o transcribe tal cual lo anotado por los técnicos..." oninput="renderAll()"></textarea></div>
+          </div>
+          <div class="row">
+            <div><label>Acción / OT correctiva</label><input id="accion" placeholder="Ej. Sin OT adicional / Se abre correctivo en freno" oninput="renderAll()" /></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>4. Orden de salida (según cómo venga el bus)</h2>
+          <div id="ordenLista"></div>
+          <div class="actions">
+            <button class="btn-primary" onclick="guardarYCopiar()">Copiar y guardar en historial</button>
+            <button class="btn-sec" onclick="guardarEnBanco()">Guardar frase al banco de relevo</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Vista previa para Maximo</h2>
+          <div class="preview" id="preview"></div>
+        </div>
+
+        <div class="card">
+          <h2>Banco de frases (compartible por relevo)</h2>
+          <div id="bancoLista"></div>
+        </div>
+
+        <div class="card">
+          <h2>Historial local por bus</h2>
+          <div id="historialLista"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Listo</div>
+
+  <script>
+    const KEY_HIST = 'gm_mp_hist_v2';
+    const KEY_BANCO = 'gm_mp_banco_v2';
+
+    const CHECKS_POR_KM = {
+      '7.5k': ['Frenos (visual/espesor)', 'Neumáticos/presión', 'Luces/señalización', 'Fugas visibles'],
+      '15k': ['Suspensión/bujes', 'Dirección/holguras', 'Refrigerante/niveles', 'Limpiaparabrisas'],
+      '30k': ['HVAC/ventilación', 'Arneses/conectores accesibles', 'Torque ruedas/verificación', 'Prueba carga auxiliar'],
+      '60k': ['Aislamiento alta tensión', 'Estado terminales pack', 'Revisión estructural chasis', 'Calibración sensores'],
+      '120k': ['Inspección mayor módulos', 'Pruebas exhaustivas BMS/DTC', 'Reacondicionamiento soportes', 'Dictamen técnico integral']
+    };
+    const ORDEN_KM = ['7.5k', '15k', '30k', '60k', '120k'];
+    let ordenBloques = ['encabezado', 'rutina', 'baterias', 'novedades', 'accion'];
+    let checkedSet = new Set(['Frenos (visual/espesor)', 'Neumáticos/presión', 'Luces/señalización']);
+
+    const NOMBRES_BLOQUE = {
+      encabezado: 'Encabezado (Bus / KM / Horas / Editor)',
+      rutina: 'Checklist acumulativo',
+      baterias: 'Baterías (SOC / SOH / Delta V)',
+      novedades: 'Novedades literales',
+      accion: 'Acción / OT correctiva'
+    };
+
+    function loadArr(key) {
+      try { return JSON.parse(localStorage.getItem(key) || '[]'); } catch { return []; }
+    }
+    function saveArr(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1700);
+    }
+
+    function renderChecklist() {
+      const km = document.getElementById('kmNivel').value;
+      document.getElementById('pillKm').textContent = km;
+      const idx = ORDEN_KM.indexOf(km);
+      const items = ORDEN_KM.slice(0, idx + 1).flatMap(k => CHECKS_POR_KM[k]);
+      const wrap = document.getElementById('checksWrap');
+      wrap.innerHTML = items.map(txt => `
+        <label class="check">
+          <input type="checkbox" ${checkedSet.has(txt) ? 'checked' : ''} onchange="toggleCheck('${txt.replace(/'/g, "\\'")}', this.checked)">
+          <span>${txt}</span>
+        </label>
+      `).join('');
+    }
+
+    function toggleCheck(txt, on) {
+      if (on) checkedSet.add(txt); else checkedSet.delete(txt);
+      renderPreview();
+    }
+
+    function moverBloque(i, dir) {
+      const j = i + dir;
+      if (j < 0 || j >= ordenBloques.length) return;
+      [ordenBloques[i], ordenBloques[j]] = [ordenBloques[j], ordenBloques[i]];
+      renderOrden();
+      renderPreview();
+    }
+
+    function renderOrden() {
+      document.getElementById('ordenLista').innerHTML = ordenBloques.map((b, i) => `
+        <div class="bloque-orden">
+          <span>${i + 1}. ${NOMBRES_BLOQUE[b]}</span>
+          <div class="mini-btns">
+            <button class="btn-mini" onclick="moverBloque(${i}, -1)">↑</button>
+            <button class="btn-mini" onclick="moverBloque(${i}, 1)">↓</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function buildTexto() {
+      const bus = document.getElementById('bus').value.trim() || 'SIN-BUS';
+      const km = document.getElementById('kmNivel').value;
+      const horas = document.getElementById('horasMp').value.trim() || '-';
+      const editor = document.getElementById('editor').value.trim().toUpperCase() || 'SIN-ID';
+      const soc = document.getElementById('soc').value.trim() || '-';
+      const soh = document.getElementById('soh').value.trim() || '-';
+      const dv = document.getElementById('deltaV').value.trim() || '-';
+      const nov = document.getElementById('novedades').value.trim() || 'Sin novedades reportadas.';
+      const acc = document.getElementById('accion').value.trim() || 'Sin OT adicional.';
+      const varTipo = document.getElementById('variante').value;
+      const checks = [...checkedSet];
+
+      const mapa = {
+        encabezado: `MP ${km} | BUS ${bus} | TIEMPO: ${horas} | POR: ${editor}`,
+        rutina: varTipo === 'conciso'
+          ? `CHECKLIST (${checks.length}): ${checks.join('; ') || 'N/A'}`
+          : `RUTINA VERIFICADA: ${checks.join(', ') || 'Sin ítems marcados'}.`,
+        baterias: varTipo === 'auditoria'
+          ? `TELEMETRÍA PACK: SOC ${soc}% | SOH ${soh}% | DeltaV ${dv} mV (validado en planilla).`
+          : `BATERÍAS: SOC ${soc}% | SOH ${soh}% | DeltaV ${dv} mV.`,
+        novedades: `NOVEDADES: ${nov}`,
+        accion: `ACCIÓN/OT: ${acc}`
+      };
+
+      return ordenBloques.map(k => mapa[k]).join('\n');
+    }
+
+    function renderPreview() {
+      document.getElementById('preview').textContent = buildTexto();
+    }
+
+    async function guardarYCopiar() {
+      const texto = buildTexto();
+      await navigator.clipboard.writeText(texto);
+      const hist = loadArr(KEY_HIST);
+      hist.unshift({
+        fecha: new Date().toLocaleString('es-CO'),
+        bus: document.getElementById('bus').value.trim() || 'SIN-BUS',
+        km: document.getElementById('kmNivel').value,
+        editor: document.getElementById('editor').value.trim().toUpperCase() || 'SIN-ID',
+        texto
+      });
+      saveArr(KEY_HIST, hist.slice(0, 400));
+      renderHistorial();
+      toast('Copiado y guardado');
+    }
+
+    function guardarEnBanco() {
+      const banco = loadArr(KEY_BANCO);
+      banco.unshift({
+        fecha: new Date().toLocaleDateString('es-CO'),
+        km: document.getElementById('kmNivel').value,
+        editor: document.getElementById('editor').value.trim().toUpperCase() || 'SIN-ID',
+        orden: [...ordenBloques],
+        texto: buildTexto()
+      });
+      saveArr(KEY_BANCO, banco.slice(0, 100));
+      renderBanco();
+      toast('Agregado al banco de relevo');
+    }
+
+    function usarFrase(idx) {
+      const item = loadArr(KEY_BANCO)[idx];
+      if (!item) return;
+      if (Array.isArray(item.orden) && item.orden.length === 5) {
+        ordenBloques = [...item.orden];
+        renderOrden();
+      }
+      document.getElementById('novedades').value = item.texto;
+      renderPreview();
+      toast('Plantilla cargada');
+    }
+
+    function renderBanco() {
+      const banco = loadArr(KEY_BANCO);
+      const el = document.getElementById('bancoLista');
+      if (!banco.length) {
+        el.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">Guarda frases clave aquí para el relevo semanal.</div>';
+        return;
+      }
+      el.innerHTML = banco.slice(0, 10).map((b, i) => `
+        <div class="banco-item">
+          <div class="hist-meta"><span><strong>${b.km}</strong> · ${b.editor} · ${b.fecha}</span><button class="btn-mini" onclick="usarFrase(${i})">Usar</button></div>
+          <div style="white-space:pre-wrap;color:#cbd5e1;">${b.texto}</div>
+        </div>
+      `).join('');
+    }
+
+    function renderHistorial() {
+      const bus = document.getElementById('bus').value.trim();
+      const all = loadArr(KEY_HIST);
+      const items = bus ? all.filter(h => h.bus === bus) : all.slice(0, 10);
+      const el = document.getElementById('historialLista');
+      if (!items.length) {
+        el.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">Sin registros para mostrar.</div>';
+        return;
+      }
+      el.innerHTML = items.map(h => `
+        <div class="hist-item">
+          <div class="hist-meta"><span><strong>BUS ${h.bus}</strong> · ${h.km} · ${h.editor}</span><span>${h.fecha}</span></div>
+          <div style="white-space:pre-wrap;color:#cbd5e1;">${h.texto}</div>
+        </div>
+      `).join('');
+    }
+
+    function exportarRelevo() {
+      const payload = {
+        exportadoEn: new Date().toISOString(),
+        banco: loadArr(KEY_BANCO),
+        historial: loadArr(KEY_HIST)
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'relevo-mp-semana.json';
+      a.click();
+    }
+
+    function importarRelevo(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          const bancoActual = loadArr(KEY_BANCO);
+          const histActual = loadArr(KEY_HIST);
+          saveArr(KEY_BANCO, [...(data.banco || []), ...bancoActual].slice(0, 150));
+          saveArr(KEY_HIST, [...(data.historial || []), ...histActual].slice(0, 500));
+          renderBanco();
+          renderHistorial();
+          toast('Relevo importado sin borrar lo tuyo');
+        } catch {
+          alert('Archivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportarCSV() {
+      const rows = loadArr(KEY_HIST);
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = ['fecha,bus,km,editor,texto']
+        .concat(rows.map(r => [r.fecha, r.bus, r.km, r.editor, r.texto].map(esc).join(',')))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'historial-mp-escalonado.csv';
+      a.click();
+    }
+
+    function renderAll() { renderPreview(); renderHistorial(); }
+    renderChecklist();
+    renderOrden();
+    renderBanco();
+    renderAll();
+  </script>
+</body>
+</html>
