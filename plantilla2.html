@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcriptor MP — Buses Eléctricos</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #111827;
+      --card-2: #0f172a;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #273549;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --info: #38bdf8;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 20px; background: var(--bg); color: var(--text); }
+    .wrap { max-width: 1180px; margin: 0 auto; }
+    .top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+    }
+    h1 { margin: 0; font-size: 1.4rem; }
+    .sub { color: var(--muted); font-size: 0.88rem; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 16px; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 15px; margin-bottom: 14px;
+    }
+    .card h2 {
+      margin: 0 0 10px; font-size: 0.96rem; color: var(--info);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 560px) { .row { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.86rem;
+    }
+    textarea {
+      min-height: 115px; resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.45;
+    }
+    .chips-group { margin: 8px 0 10px; }
+    .chips-label { font-size: 0.75rem; color: var(--muted); margin-bottom: 5px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      background: var(--card-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 999px; padding: 4px 10px; font-size: 0.76rem; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--info); color: var(--info); }
+    .chip-warn:hover { border-color: var(--warn); color: var(--warn); }
+    .add-row { display: flex; gap: 6px; margin-top: 8px; }
+    .add-row input { flex: 1; }
+    .add-row select { width: 135px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    button {
+      border: none; border-radius: 8px; padding: 8px 12px;
+      font-weight: 600; font-size: 0.82rem; cursor: pointer;
+    }
+    .btn-primary { background: var(--accent); color: #042f2e; }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-sec { background: var(--border); color: var(--text); }
+    .btn-sec:hover { background: #334155; }
+    .btn-mini {
+      padding: 4px 8px; font-size: 0.74rem; background: #1e293b;
+      color: var(--text); border: 1px solid var(--border);
+    }
+    .preview {
+      background: #060a14; border: 1px solid var(--border); border-radius: 10px;
+      padding: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.82rem; white-space: pre-wrap; line-height: 1.45; min-height: 220px;
+    }
+    .hist-item {
+      background: var(--card-2); border: 1px solid var(--border);
+      border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; font-size: 0.8rem;
+    }
+    .hist-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      color: var(--muted); font-size: 0.74rem; margin-bottom: 4px; gap: 8px;
+    }
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--accent);
+      color: #042f2e; font-weight: 700; padding: 10px 14px; border-radius: 8px;
+      opacity: 0; transform: translateY(8px); transition: all 0.2s ease; pointer-events: none;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>Transcriptor MP — Buses Eléctricos</h1>
+        <div class="sub">Descripción con frases rápidas por turno, Novedades libres y Baterías para pegar desde Excel.</div>
+      </div>
+      <div class="actions" style="margin:0;">
+        <button class="btn-sec" onclick="exportarRelevo()">Exportar relevo (.json)</button>
+        <button class="btn-sec" onclick="document.getElementById('fileRelevo').click()">Importar relevo</button>
+        <input type="file" id="fileRelevo" accept=".json" style="display:none" onchange="importarRelevo(event)" />
+        <button class="btn-sec" onclick="exportarCSV()">CSV historial</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h2>Identificación</h2>
+          <div class="row">
+            <div>
+              <label>Bus /</label>
+              <input id="bus" placeholder="Ej. 634016" oninput="renderAll()" />
+            </div>
+            <div>
+              <label>Preventivo (km)</label>
+              <select id="kmNivel" onchange="renderAll()">
+                <option value="7.5k">7.5k</option>
+                <option value="15k">15k</option>
+                <option value="30k">30k</option>
+                <option value="60k">60k</option>
+                <option value="120k">120k</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Descripción</span>
+            <button class="btn-mini" onclick="cargarPlantillaTurnos()">Insertar turnos base</button>
+          </h2>
+          <div class="chips-group">
+            <div class="chips-label">Frases frecuentes (clic para insertar en el turno correspondiente):</div>
+            <div class="chips" id="chipsDesc"></div>
+          </div>
+          <textarea id="descripcion" placeholder="Turno noche:&#10;2.3 se realiza mantenimiento a carroceria general&#10;...&#10;Turno dia:&#10;7.5 se realiza sopleteo plataforma" oninput="renderPreview()"></textarea>
+          <div class="add-row">
+            <select id="nuevoTurno">
+              <option value="Turno noche:">Turno noche</option>
+              <option value="Turno dia:">Turno dia</option>
+            </select>
+            <input id="nuevaFrase" placeholder="Ej. 3.1 se realiza revisión de frenos" />
+            <button class="btn-sec" onclick="agregarFrase()">+ Guardar frase</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Novedades:</span>
+            <span style="display:flex;gap:6px;">
+              <button class="btn-mini" onclick="insertarEncabezadoNov('A programar:')">+ A programar:</button>
+              <button class="btn-mini" onclick="insertarEncabezadoNov('Corregido:')">+ Corregido:</button>
+            </span>
+          </h2>
+          <textarea id="novedades" placeholder="A programar:&#10;9.1 taraflex roto silla 1&#10;4.15 silla operador roto.&#10;Corregido:&#10;6.7 pasamanos 3 suelto - corregido" oninput="renderPreview()"></textarea>
+        </div>
+
+        <div class="card">
+          <h2>Baterías</h2>
+          <textarea id="baterias" placeholder="Pega aquí directamente desde tu plantilla de Excel (Ctrl+V)..." oninput="renderPreview()"></textarea>
+          <div class="actions">
+            <button class="btn-primary" onclick="copiarYGuardar()">Copiar para Maximo y guardar</button>
+            <button class="btn-sec" onclick="copiarSolo()">Solo copiar</button>
+            <button class="btn-sec" onclick="limpiarCampos()">Limpiar textos</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h2>Vista previa para Maximo</h2>
+          <div class="preview" id="preview"></div>
+        </div>
+
+        <div class="card">
+          <h2>Historial local <span id="histLabel" style="color:var(--muted);font-weight:400;"></span></h2>
+          <div id="historialLista"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Listo</div>
+
+  <script>
+    const KEY_HIST = 'gm_mp_hist_v3';
+    const KEY_FRASES = 'gm_mp_frases_v3';
+
+    const FRASES_BASE = [
+      { turno: 'Turno noche:', texto: '2.3 se realiza mantenimiento a carroceria general' },
+      { turno: 'Turno noche:', texto: '2.5 se realiza mantenimiento a electricidad' },
+      { turno: 'Turno noche:', texto: '5.2 se realiza PMI a llanta' },
+      { turno: 'Turno dia:', texto: '7.5 se realiza sopleteo plataforma' },
+      { turno: 'Turno dia:', texto: '8.9 se realiza engrase partes mecanicas' }
+    ];
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch { return fallback; }
+    }
+    function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+    function getFrases() {
+      const f = loadJSON(KEY_FRASES, null);
+      if (!f || !f.length) {
+        saveJSON(KEY_FRASES, FRASES_BASE);
+        return [...FRASES_BASE];
+      }
+      return f;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1700);
+    }
+
+    function renderChips() {
+      const frases = getFrases();
+      document.getElementById('chipsDesc').innerHTML = frases.map((f, i) => `
+        <button class="chip" title="Insertar en ${f.turno}" onclick="insertarFrase(${i})">
+          ${f.turno.replace(':', '')} · ${f.texto}
+        </button>
+      `).join('');
+    }
+
+    function insertarFrase(idx) {
+      const item = getFrases()[idx];
+      if (!item) return;
+      const ta = document.getElementById('descripcion');
+      let val = ta.value.trim();
+
+      if (!val) {
+        ta.value = `${item.turno}\n${item.texto}`;
+      } else if (val.includes(item.turno)) {
+        const lineas = val.split('\n');
+        const pos = lineas.findIndex(l => l.trim().toLowerCase() === item.turno.toLowerCase());
+        if (pos !== -1) {
+          let insertAt = pos + 1;
+          while (insertAt < lineas.length && !/^turno\s+(noche|dia|d[ií]a):/i.test(lineas[insertAt].trim())) {
+            insertAt++;
+          }
+          lineas.splice(insertAt, 0, item.texto);
+          ta.value = lineas.join('\n');
+        } else {
+          ta.value = `${val}\n${item.texto}`;
+        }
+      } else {
+        ta.value = `${val}\n${item.turno}\n${item.texto}`;
+      }
+      renderPreview();
+    }
+
+    function cargarPlantillaTurnos() {
+      const ta = document.getElementById('descripcion');
+      const base = 'Turno noche:\n\nTurno dia:\n';
+      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${base}` : base;
+      renderPreview();
+    }
+
+    function agregarFrase() {
+      const turno = document.getElementById('nuevoTurno').value;
+      const texto = document.getElementById('nuevaFrase').value.trim();
+      if (!texto) return;
+      const frases = getFrases();
+      if (!frases.some(f => f.turno === turno && f.texto.toLowerCase() === texto.toLowerCase())) {
+        frases.push({ turno, texto });
+        saveJSON(KEY_FRASES, frases);
+        renderChips();
+      }
+      document.getElementById('nuevaFrase').value = '';
+      toast('Frase guardada en tu banco');
+    }
+
+    function insertarEncabezadoNov(titulo) {
+      const ta = document.getElementById('novedades');
+      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${titulo}\n` : `${titulo}\n`;
+      ta.focus();
+      renderPreview();
+    }
+
+    function buildTexto() {
+      const bus = document.getElementById('bus').value.trim() || 'SIN-BUS';
+      const km = document.getElementById('kmNivel').value;
+      const desc = document.getElementById('descripcion').value.trim() || '-';
+      const nov = document.getElementById('novedades').value.trim() || '-';
+      const bat = document.getElementById('baterias').value.trim() || '-';
+
+      return [
+        `BUS: ${bus} | PREVENTIVO: ${km}`,
+        '',
+        'Descripcion:',
+        desc,
+        '',
+        'Novedades:',
+        nov,
+        '',
+        'Baterias:',
+        bat
+      ].join('\n');
+    }
+
+    function renderPreview() {
+      document.getElementById('preview').textContent = buildTexto();
+    }
+
+    async function copiarSolo() {
+      await navigator.clipboard.writeText(buildTexto());
+      toast('Copiado al portapapeles');
+    }
+
+    async function copiarYGuardar() {
+      const texto = buildTexto();
+      await navigator.clipboard.writeText(texto);
+      const bus = document.getElementById('bus').value.trim() || 'SIN-BUS';
+      const km = document.getElementById('kmNivel').value;
+      const hist = loadJSON(KEY_HIST, []);
+      hist.unshift({
+        fecha: new Date().toLocaleString('es-CO'),
+        bus,
+        km,
+        desc: document.getElementById('descripcion').value,
+        nov: document.getElementById('novedades').value,
+        bat: document.getElementById('baterias').value,
+        texto
+      });
+      saveJSON(KEY_HIST, hist.slice(0, 400));
+      renderHistorial();
+      toast('Copiado y guardado en historial');
+    }
+
+    function cargarDesdeHistorial(idx) {
+      const bus = document.getElementById('bus').value.trim();
+      const all = loadJSON(KEY_HIST, []);
+      const items = bus ? all.filter(h => h.bus === bus) : all.slice(0, 12);
+      const item = items[idx];
+      if (!item) return;
+      document.getElementById('bus').value = item.bus;
+      document.getElementById('kmNivel').value = item.km;
+      document.getElementById('descripcion').value = item.desc || '';
+      document.getElementById('novedades').value = item.nov || '';
+      document.getElementById('baterias').value = item.bat || '';
+      renderPreview();
+      toast('Registro cargado para editar');
+    }
+
+    function renderHistorial() {
+      const bus = document.getElementById('bus').value.trim();
+      const all = loadJSON(KEY_HIST, []);
+      const items = bus ? all.filter(h => h.bus === bus) : all.slice(0, 12);
+      document.getElementById('histLabel').textContent = bus ? `(bus ${bus})` : `(últimos ${items.length})`;
+      const cont = document.getElementById('historialLista');
+      if (!items.length) {
+        cont.innerHTML = '<div style="color:var(--muted);font-size:0.82rem;">Sin registros guardados aún.</div>';
+        return;
+      }
+      cont.innerHTML = items.map((h, i) => `
+        <div class="hist-item">
+          <div class="hist-meta">
+            <span><strong>BUS ${h.bus}</strong> · ${h.km} · ${h.fecha}</span>
+            <button class="btn-mini" onclick="cargarDesdeHistorial(${i})">Cargar</button>
+          </div>
+          <div style="white-space:pre-wrap;color:#cbd5e1;max-height:110px;overflow:auto;">${h.texto}</div>
+        </div>
+      `).join('');
+    }
+
+    function limpiarCampos() {
+      document.getElementById('descripcion').value = '';
+      document.getElementById('novedades').value = '';
+      document.getElementById('baterias').value = '';
+      renderPreview();
+    }
+
+    function exportarRelevo() {
+      const payload = {
+        exportadoEn: new Date().toISOString(),
+        frases: getFrases(),
+        historial: loadJSON(KEY_HIST, [])
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'relevo-mp.json';
+      a.click();
+    }
+
+    function importarRelevo(ev) {
+      const file = ev.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.frases)) {
+            const actuales = getFrases();
+            for (const f of data.frases) {
+              if (!actuales.some(a => a.turno === f.turno && a.texto.toLowerCase() === f.texto.toLowerCase())) {
+                actuales.push(f);
+              }
+            }
+            saveJSON(KEY_FRASES, actuales);
+            renderChips();
+          }
+          if (Array.isArray(data.historial)) {
+            const histActual = loadJSON(KEY_HIST, []);
+            saveJSON(KEY_HIST, [...data.historial, ...histActual].slice(0, 500));
+            renderHistorial();
+          }
+          toast('Relevo importado');
+        } catch {
+          alert('Archivo JSON inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportarCSV() {
+      const rows = loadJSON(KEY_HIST, []);
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = ['fecha,bus,km,texto']
+        .concat(rows.map(r => [r.fecha, r.bus, r.km, r.texto].map(esc).join(',')))
+        .join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'historial-mp.csv';
+      a.click();
+    }
+
+    function renderAll() { renderPreview(); renderHistorial(); }
+    renderChips();
+    renderAll();
+  </script>
+</body>
+</html>
