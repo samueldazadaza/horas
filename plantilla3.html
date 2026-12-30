@@ -1,0 +1,722 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Transcriptor MP — Buses Eléctricos (Completo)</title>
+  <style>
+    :root {
+      --bg: #070d19;
+      --card: #0f172a;
+      --card-2: #0b1220;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --border: #243247;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --info: #38bdf8;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 14px 16px; background: var(--bg); color: var(--text); }
+    .app { max-width: 1920px; margin: 0 auto; }
+
+    /* Header y KPIs */
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
+      flex-wrap: wrap; margin-bottom: 12px; padding: 12px 16px;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .title-wrap h1 { margin: 0; font-size: 1.22rem; }
+    .sub { color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+    .kpis { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .kpi {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 6px 11px; min-width: 90px;
+    }
+    .kpi .k-label { font-size: 0.66rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .k-val { font-size: 1.02rem; font-weight: 700; color: var(--info); }
+    .kpi.green .k-val { color: var(--accent); }
+    .kpi.warn .k-val { color: var(--warn); }
+
+    /* Grid 3 columnas */
+    .grid {
+      display: grid;
+      grid-template-columns: 335px minmax(480px, 1.28fr) minmax(390px, 0.96fr);
+      gap: 12px; align-items: start;
+    }
+    @media (max-width: 1280px) { .grid { grid-template-columns: 1fr 1fr; } .col-left { grid-column: 1 / -1; } }
+    @media (max-width: 820px) { .grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+      padding: 13px; margin-bottom: 12px;
+    }
+    .card h2 {
+      margin: 0 0 9px; font-size: 0.92rem; color: var(--info);
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    }
+    .badge {
+      font-size: 0.7rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+      background: var(--card-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    label { display: block; font-size: 0.73rem; color: var(--muted); margin-bottom: 4px; }
+    input, select, textarea {
+      width: 100%; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 0.84rem;
+    }
+    textarea { resize: vertical; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; line-height: 1.45; }
+    #descripcion { min-height: 165px; }
+    #novedades { min-height: 155px; }
+    #baterias { min-height: 115px; }
+
+    /* Botones */
+    .actions { display: flex; gap: 7px; flex-wrap: wrap; }
+    button { border: none; border-radius: 8px; padding: 7px 11px; font-weight: 600; font-size: 0.8rem; cursor: pointer; }
+    .btn-primary { background: var(--accent); color: #042f2e; }
+    .btn-primary:hover { background: var(--accent-hover); color: #fff; }
+    .btn-sec { background: var(--border); color: var(--text); }
+    .btn-sec:hover { background: #334155; }
+    .btn-mini { padding: 4px 8px; font-size: 0.72rem; background: #1e293b; color: var(--text); border: 1px solid var(--border); }
+
+    /* Banco de frases */
+    .chips-scroll { max-height: 250px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; padding-right: 3px; }
+    .chip-row { display: flex; gap: 5px; align-items: stretch; }
+    .chip {
+      flex: 1; text-align: left; background: var(--card-2); color: var(--text);
+      border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 0.76rem; cursor: pointer;
+    }
+    .chip:hover { border-color: var(--info); color: var(--info); }
+    .chip small { display: block; color: var(--muted); font-size: 0.66rem; }
+    .chip-del { background: var(--card-2); color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 0 8px; font-size: 0.75rem; }
+    .chip-del:hover { color: var(--danger); border-color: var(--danger); }
+
+    /* Autocompletado */
+    .suggest-box {
+      display: none; margin-top: 6px; background: #060b16;
+      border: 1px solid #334155; border-radius: 10px; padding: 6px;
+      box-shadow: 0 12px 28px rgba(0,0,0,.45);
+    }
+    .suggest-box.open { display: block; }
+    .suggest-hdr { display: flex; justify-content: space-between; font-size: 0.7rem; color: var(--muted); padding: 2px 6px 6px; }
+    .suggest-item {
+      width: 100%; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      padding: 7px 9px; border-radius: 8px; border: 1px solid transparent; background: var(--card-2);
+      color: var(--text); cursor: pointer; margin-bottom: 4px; font-size: 0.79rem;
+    }
+    .suggest-item:last-child { margin-bottom: 0; }
+    .suggest-item:hover, .suggest-item.active { border-color: var(--info); background: #132038; }
+    .suggest-item.top-hit { border-left: 4px solid var(--accent); }
+    .suggest-item.mid-hit { border-left: 4px solid var(--warn); }
+    .suggest-item.low-hit { border-left: 4px solid #64748b; }
+    .tags { display: flex; gap: 5px; flex-shrink: 0; font-size: 0.69rem; font-weight: 700; }
+    .pill-match { padding: 2px 6px; border-radius: 999px; background: rgba(16,185,129,.18); color: #6ee7b7; }
+    .pill-match.mid { background: rgba(245,158,11,.18); color: #fcd34d; }
+    .pill-match.low { background: rgba(148,163,184,.18); color: #cbd5e1; }
+    .pill-freq { padding: 2px 6px; border-radius: 999px; background: rgba(56,189,248,.16); color: #7dd3fc; }
+
+    /* Ranking frecuencia */
+    .rank-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 8px; margin-bottom: 6px; font-size: 0.76rem; cursor: pointer;
+    }
+    .rank-row:hover { border-color: var(--info); }
+    .bar { height: 5px; border-radius: 999px; background: #1e293b; overflow: hidden; margin-top: 4px; }
+    .bar > i { display: block; height: 100%; background: var(--accent); }
+    .bar.mid > i { background: var(--warn); }
+    .bar.low > i { background: var(--info); }
+
+    /* Preview e historial */
+    .preview {
+      background: #050912; border: 1px solid var(--border); border-radius: 10px;
+      padding: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem; white-space: pre-wrap; line-height: 1.45; min-height: 230px; max-height: 350px; overflow-y: auto;
+    }
+    .hist-scroll { max-height: 340px; overflow-y: auto; padding-right: 3px; }
+    .hist-item {
+      background: var(--card-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px; margin-bottom: 8px; font-size: 0.78rem;
+    }
+    .hist-meta { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 0.72rem; margin-bottom: 4px; gap: 6px; }
+
+    .toast {
+      position: fixed; bottom: 18px; right: 18px; background: var(--accent); color: #042f2e;
+      font-weight: 700; padding: 10px 14px; border-radius: 8px; opacity: 0; transition: .2s; pointer-events: none;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top">
+      <div class="title-wrap">
+        <h1>Transcriptor MP — Buses Eléctricos</h1>
+        <div class="sub">Vista ancha + autocompletado difuso con % de acierto/frecuencia + banco de frases + historial y relevo semanal.</div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="k-label">Ítems desc.</div><div class="k-val" id="kpiDesc">0</div></div>
+        <div class="kpi warn"><div class="k-label">A programar</div><div class="k-val" id="kpiProg">0</div></div>
+        <div class="kpi green"><div class="k-label">Corregidos</div><div class="k-val" id="kpiCorr">0</div></div>
+        <div class="kpi"><div class="k-label">Caracteres</div><div class="k-val" id="kpiChars">0</div></div>
+        <div class="kpi"><div class="k-label">Registros</div><div class="k-val" id="kpiHist">0</div></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn-sec" onclick="exportarRelevo()">Exportar relevo (.json)</button>
+        <button class="btn-sec" onclick="document.getElementById('fileRelevo').click()">Importar relevo</button>
+        <input type="file" id="fileRelevo" accept=".json" style="display:none" onchange="importarRelevo(event)" />
+        <button class="btn-sec" onclick="exportarCSV()">CSV historial</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <!-- IZQUIERDA -->
+      <div class="col-left">
+        <div class="card">
+          <h2>Identificación</h2>
+          <div class="row-2">
+            <div><label>Bus /</label><input id="bus" placeholder="Ej. 634016" oninput="renderAll()" /></div>
+            <div>
+              <label>Preventivo (km)</label>
+              <select id="kmNivel" onchange="renderAll()">
+                <option value="7.5k">7.5k</option>
+                <option value="15k">15k</option>
+                <option value="30k">30k</option>
+                <option value="60k">60k</option>
+                <option value="120k">120k</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2><span>Banco de frases</span><span class="badge" id="badgeFrases">0</span></h2>
+          <input id="filtroFrase" placeholder="Buscar frase (ej. 2.5, llanta, engrase)..." oninput="renderChips()" style="margin-bottom:8px;" />
+          <div class="chips-scroll" id="chipsDesc"></div>
+          <div style="border-top:1px solid var(--border);margin-top:10px;padding-top:10px;">
+            <label>Agregar nueva frase frecuente</label>
+            <select id="nuevoTurno" style="margin-bottom:6px;">
+              <option value="Turno noche:">Turno noche</option>
+              <option value="Turno dia:">Turno dia</option>
+            </select>
+            <div style="display:flex;gap:6px;">
+              <input id="nuevaFrase" placeholder="Ej. 3.1 se realiza revisión de frenos" />
+              <button class="btn-sec" onclick="agregarFrase()">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Frecuencia en registros (% uso)</h2>
+          <div id="rankingFrecuencia"></div>
+        </div>
+      </div>
+
+      <!-- CENTRO -->
+      <div>
+        <div class="card">
+          <h2>
+            <span>Descripción</span>
+            <span style="display:flex;gap:6px;">
+              <button class="btn-mini" onclick="abrirSugerencias('descripcion', '')">Ver top</button>
+              <button class="btn-mini" onclick="cargarPlantillaTurnos()">+ Turnos base</button>
+              <button class="btn-mini" onclick="limpiarUno('descripcion')">Limpiar</button>
+            </span>
+          </h2>
+          <textarea id="descripcion" placeholder="Turno noche:&#10;2.3 se realiza mantenimiento a carroceria general&#10;...&#10;Turno dia:&#10;7.5 se realiza sopleteo plataforma"
+            oninput="onTypeArea('descripcion')" onkeydown="onKeyArea(event, 'descripcion')"></textarea>
+          <div id="sug-descripcion" class="suggest-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Novedades:</span>
+            <span style="display:flex;gap:6px;">
+              <button class="btn-mini" onclick="abrirSugerencias('novedades', '')">Ver top</button>
+              <button class="btn-mini" onclick="insertarEncabezadoNov('A programar:')">+ A programar:</button>
+              <button class="btn-mini" onclick="insertarEncabezadoNov('Corregido:')">+ Corregido:</button>
+              <button class="btn-mini" onclick="limpiarUno('novedades')">Limpiar</button>
+            </span>
+          </h2>
+          <textarea id="novedades" placeholder="A programar:&#10;9.1 taraflex roto silla 1&#10;4.15 silla operador roto.&#10;Corregido:&#10;6.7 pasamanos 3 suelto - corregido"
+            oninput="onTypeArea('novedades')" onkeydown="onKeyArea(event, 'novedades')"></textarea>
+          <div id="sug-novedades" class="suggest-box"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            <span>Baterías</span>
+            <span style="display:flex;gap:6px;">
+              <span class="badge">Pegar desde Excel</span>
+              <button class="btn-mini" onclick="limpiarUno('baterias')">Limpiar</button>
+            </span>
+          </h2>
+          <textarea id="baterias" placeholder="Pega aquí directamente desde tu plantilla de Excel (Ctrl+V)..." oninput="renderPreview()"></textarea>
+          <div class="actions" style="margin-top:10px;">
+            <button class="btn-primary" onclick="copiarYGuardar()">Copiar para Maximo, guardar y aprender</button>
+            <button class="btn-sec" onclick="copiarSolo()">Solo copiar</button>
+            <button class="btn-sec" onclick="limpiarCampos()">Limpiar todo</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- DERECHA -->
+      <div>
+        <div class="card">
+          <h2><span>Vista previa para Maximo</span><button class="btn-mini" onclick="copiarSolo()">Copiar</button></h2>
+          <div class="preview" id="preview"></div>
+        </div>
+
+        <div class="card">
+          <h2><span>Historial local</span><span class="badge" id="histLabel">0</span></h2>
+          <div class="row-2" style="margin-bottom:8px;">
+            <input id="filtroHist" placeholder="Filtrar por bus o km..." oninput="renderHistorial()" />
+            <select id="filtroHistKm" onchange="renderHistorial()">
+              <option value="">Todos los km</option>
+              <option value="7.5k">7.5k</option>
+              <option value="15k">15k</option>
+              <option value="30k">30k</option>
+              <option value="60k">60k</option>
+              <option value="120k">120k</option>
+            </select>
+          </div>
+          <div class="hist-scroll" id="historialLista"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Listo</div>
+
+  <script>
+    const KEY_HIST = 'gm_mp_hist_v4';
+    const KEY_FRASES = 'gm_mp_frases_v4';
+    const KEY_CORPUS = 'gm_mp_corpus_v2';
+
+    const FRASES_BASE = [
+      { turno: 'Turno noche:', texto: '2.3 se realiza mantenimiento a carroceria general' },
+      { turno: 'Turno noche:', texto: '2.5 se realiza mantenimiento a electricidad' },
+      { turno: 'Turno noche:', texto: '5.2 se realiza PMI a llanta' },
+      { turno: 'Turno dia:', texto: '7.5 se realiza sopleteo plataforma' },
+      { turno: 'Turno dia:', texto: '8.9 se realiza engrase partes mecanicas' }
+    ];
+
+    const CORPUS_BASE = [
+      { area: 'descripcion', turno: 'Turno noche:', texto: '2.3 se realiza mantenimiento a carroceria general', usos: 28 },
+      { area: 'descripcion', turno: 'Turno noche:', texto: '2.5 se realiza mantenimiento a electricidad', usos: 26 },
+      { area: 'descripcion', turno: 'Turno noche:', texto: '5.2 se realiza PMI a llanta', usos: 24 },
+      { area: 'descripcion', turno: 'Turno dia:', texto: '7.5 se realiza sopleteo plataforma', usos: 22 },
+      { area: 'descripcion', turno: 'Turno dia:', texto: '8.9 se realiza engrase partes mecanicas', usos: 19 },
+      { area: 'novedades', turno: '', texto: '9.1 taraflex roto silla 1', usos: 9 },
+      { area: 'novedades', turno: '', texto: '4.15 silla operador roto.', usos: 7 },
+      { area: 'novedades', turno: '', texto: '6.7 pasamanos 3 suelto - corregido', usos: 11 }
+    ];
+
+    let activeState = { area: null, matches: [], index: 0 };
+
+    function loadJSON(key, fallback) {
+      try { const r = localStorage.getItem(key); return r ? JSON.parse(r) : fallback; }
+      catch { return fallback; }
+    }
+    function saveJSON(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+    function norm(s) {
+      return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9.\s]/g, ' ').replace(/\s+/g, ' ').trim();
+    }
+
+    function getFrases() {
+      const f = loadJSON(KEY_FRASES, null);
+      if (!f || !f.length) { saveJSON(KEY_FRASES, FRASES_BASE); return [...FRASES_BASE]; }
+      return f;
+    }
+
+    function getCorpus() {
+      const c = loadJSON(KEY_CORPUS, null);
+      if (!c || !c.length) { saveJSON(KEY_CORPUS, CORPUS_BASE); return [...CORPUS_BASE]; }
+      return c;
+    }
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1600);
+    }
+
+    function renderChips() {
+      const q = (document.getElementById('filtroFrase').value || '').trim().toLowerCase();
+      const frases = getFrases();
+      document.getElementById('badgeFrases').textContent = frases.length;
+      const visibles = frases.map((f, idx) => ({ ...f, idx }))
+        .filter(f => !q || f.texto.toLowerCase().includes(q) || f.turno.toLowerCase().includes(q));
+
+      document.getElementById('chipsDesc').innerHTML = visibles.map(f => `
+        <div class="chip-row">
+          <button class="chip" onclick="insertarFrase(${f.idx})">
+            <small>${f.turno.replace(':', '')}</small>${f.texto}
+          </button>
+          <button class="chip-del" title="Eliminar frase" onclick="eliminarFrase(${f.idx})">×</button>
+        </div>
+      `).join('');
+    }
+
+    function eliminarFrase(idx) {
+      const frases = getFrases();
+      frases.splice(idx, 1);
+      saveJSON(KEY_FRASES, frases);
+      renderChips();
+    }
+
+    function insertarFrase(idx) {
+      const item = getFrases()[idx];
+      if (!item) return;
+      const ta = document.getElementById('descripcion');
+      const val = ta.value.trim();
+      if (!val) {
+        ta.value = `${item.turno}\n${item.texto}`;
+      } else if (val.toLowerCase().includes(item.turno.toLowerCase())) {
+        const lineas = val.split('\n');
+        const pos = lineas.findIndex(l => l.trim().toLowerCase() === item.turno.toLowerCase());
+        if (pos !== -1) {
+          let insertAt = pos + 1;
+          while (insertAt < lineas.length && !/^turno\s+(noche|dia|d[ií]a):/i.test(lineas[insertAt].trim())) insertAt++;
+          lineas.splice(insertAt, 0, item.texto);
+          ta.value = lineas.join('\n');
+        } else ta.value = `${val}\n${item.texto}`;
+      } else ta.value = `${val}\n${item.turno}\n${item.texto}`;
+      renderPreview();
+    }
+
+    function cargarPlantillaTurnos() {
+      const ta = document.getElementById('descripcion');
+      const base = 'Turno noche:\n\nTurno dia:\n';
+      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${base}` : base;
+      renderPreview();
+    }
+
+    function agregarFrase() {
+      const turno = document.getElementById('nuevoTurno').value;
+      const texto = document.getElementById('nuevaFrase').value.trim();
+      if (!texto) return;
+      const frases = getFrases();
+      if (!frases.some(f => f.turno === turno && f.texto.toLowerCase() === texto.toLowerCase())) {
+        frases.push({ turno, texto });
+        saveJSON(KEY_FRASES, frases);
+        renderChips();
+      }
+      const corpus = getCorpus();
+      const hit = corpus.find(c => c.area === 'descripcion' && norm(c.texto) === norm(texto));
+      if (!hit) corpus.push({ area: 'descripcion', turno, texto, usos: 1 });
+      saveJSON(KEY_CORPUS, corpus);
+      document.getElementById('nuevaFrase').value = '';
+      renderRanking();
+      toast('Frase guardada');
+    }
+
+    function insertarEncabezadoNov(titulo) {
+      const ta = document.getElementById('novedades');
+      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${titulo}\n` : `${titulo}\n`;
+      ta.focus();
+      renderPreview();
+    }
+
+    function scoreMatch(query, candidate) {
+      const q = norm(query), c = norm(candidate);
+      if (!q) return 0;
+      if (c.startsWith(q)) return 95;
+      if (c.includes(q)) return 82;
+      const qTok = q.split(' ').filter(Boolean);
+      const cTok = new Set(c.split(' ').filter(Boolean));
+      const hits = qTok.filter(qt => cTok.has(qt) || [...cTok].some(ct => ct.startsWith(qt) || qt.startsWith(ct))).length;
+      const tokenScore = (hits / qTok.length) * 75;
+      const bigrams = s => { const out = new Set(); for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2)); return out; };
+      const bq = bigrams(q), bc = bigrams(c);
+      let inter = 0; bq.forEach(g => { if (bc.has(g)) inter++; });
+      const dice = (bq.size + bc.size) ? (2 * inter / (bq.size + bc.size)) * 60 : 0;
+      return Math.min(99, Math.round(Math.max(tokenScore, dice)));
+    }
+
+    function getLineaActual(ta) {
+      const pos = ta.selectionStart || ta.value.length;
+      const before = ta.value.slice(0, pos);
+      const lineStart = before.lastIndexOf('\n') + 1;
+      const afterNL = ta.value.indexOf('\n', pos);
+      const lineEnd = afterNL === -1 ? ta.value.length : afterNL;
+      return { lineStart, lineEnd, text: ta.value.slice(lineStart, lineEnd) };
+    }
+
+    function onTypeArea(area) {
+      const ta = document.getElementById(area);
+      const { text } = getLineaActual(ta);
+      const trimmed = text.trim();
+      if (!trimmed || /^turno\s+(noche|dia|d[ií]a):$/i.test(trimmed) || /^(a programar|corregido):$/i.test(trimmed)) {
+        document.getElementById(`sug-${area}`).classList.remove('open');
+        renderPreview();
+        return;
+      }
+      abrirSugerencias(area, trimmed);
+      renderPreview();
+    }
+
+    function abrirSugerencias(area, query) {
+      const corpus = getCorpus().filter(item => item.area === area);
+      const totalUsos = Math.max(1, corpus.reduce((s, x) => s + (x.usos || 1), 0));
+      const ranked = corpus.map(item => {
+        const matchPct = query ? scoreMatch(query, `${item.turno} ${item.texto}`) : Math.min(90, Math.round((item.usos / totalUsos) * 260));
+        const freqPct = Math.min(100, Math.round((item.usos / totalUsos) * 100 * 3.2));
+        return { ...item, matchPct, freqPct, rankScore: matchPct * 0.75 + freqPct * 0.25 };
+      })
+      .filter(x => !query || x.matchPct >= 25)
+      .sort((a, b) => b.rankScore - a.rankScore)
+      .slice(0, 5);
+
+      const box = document.getElementById(`sug-${area}`);
+      if (!ranked.length) { box.classList.remove('open'); return; }
+      activeState = { area, matches: ranked, index: 0 };
+      box.innerHTML = `
+        <div class="suggest-hdr"><span>Sugerencias (↑/↓ · Tab o Ctrl+Enter para aplicar)</span><span>Acierto / Uso</span></div>
+        ${ranked.map((m, i) => {
+          const cls = m.matchPct >= 75 ? 'top-hit' : m.matchPct >= 45 ? 'mid-hit' : 'low-hit';
+          const pCls = m.matchPct >= 75 ? '' : m.matchPct >= 45 ? 'mid' : 'low';
+          return `
+            <button type="button" class="suggest-item ${cls} ${i === 0 ? 'active' : ''}" onclick="aplicarSugerencia(${i})">
+              <span>${m.turno ? `<b>${m.turno}</b> ` : ''}${m.texto}</span>
+              <span class="tags">
+                <span class="pill-match ${pCls}">${m.matchPct}% acierto</span>
+                <span class="pill-freq">${m.freqPct}% freq</span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+      `;
+      box.classList.add('open');
+    }
+
+    function aplicarSugerencia(idx) {
+      const m = activeState.matches[idx];
+      if (!m) return;
+      const ta = document.getElementById(activeState.area);
+      const { lineStart, lineEnd } = getLineaActual(ta);
+      const reemplazo = m.turno && activeState.area === 'descripcion' && !ta.value.slice(0, lineStart).toLowerCase().includes(m.turno.toLowerCase())
+        ? `${m.turno}\n${m.texto}` : m.texto;
+      ta.value = ta.value.slice(0, lineStart) + reemplazo + ta.value.slice(lineEnd);
+      document.getElementById(activeState.area === 'descripcion' ? 'sug-descripcion' : 'sug-novedades').classList.remove('open');
+
+      const corpus = getCorpus();
+      const target = corpus.find(c => c.area === m.area && c.texto === m.texto);
+      if (target) { target.usos = (target.usos || 0) + 1; saveJSON(KEY_CORPUS, corpus); }
+      renderRanking();
+      renderPreview();
+    }
+
+    function onKeyArea(e, area) {
+      const box = document.getElementById(`sug-${area}`);
+      if (!box.classList.contains('open') || activeState.area !== area) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); activeState.index = (activeState.index + 1) % activeState.matches.length; pintarActivo(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); activeState.index = (activeState.index - 1 + activeState.matches.length) % activeState.matches.length; pintarActivo(); }
+      else if (e.key === 'Tab' || (e.key === 'Enter' && e.ctrlKey)) { e.preventDefault(); aplicarSugerencia(activeState.index); }
+      else if (e.key === 'Escape') box.classList.remove('open');
+    }
+
+    function pintarActivo() {
+      const items = [...document.querySelectorAll(`#sug-${activeState.area} .suggest-item`)];
+      items.forEach((el, i) => el.classList.toggle('active', i === activeState.index));
+    }
+
+    function aprenderLineas(area, raw) {
+      const corpus = getCorpus();
+      let turnoActual = area === 'descripcion' ? 'Turno noche:' : '';
+      for (const rawLine of raw.split('\n')) {
+        const l = rawLine.trim();
+        if (!l) continue;
+        if (/^turno\s+noche:?$/i.test(l)) { turnoActual = 'Turno noche:'; continue; }
+        if (/^turno\s+(dia|d[ií]a):?$/i.test(l)) { turnoActual = 'Turno dia:'; continue; }
+        if (/^(a programar|corregido):?$/i.test(l)) continue;
+        const hit = corpus.find(c => c.area === area && norm(c.texto) === norm(l));
+        if (hit) hit.usos = (hit.usos || 0) + 1;
+        else corpus.push({ area, turno: turnoActual, texto: l, usos: 1 });
+      }
+      saveJSON(KEY_CORPUS, corpus);
+    }
+
+    function renderRanking() {
+      const corpus = getCorpus().filter(c => c.area === 'descripcion');
+      const maxUsos = Math.max(1, ...corpus.map(c => c.usos || 1));
+      const total = Math.max(1, corpus.reduce((s, c) => s + (c.usos || 1), 0));
+      document.getElementById('rankingFrecuencia').innerHTML = corpus
+        .sort((a, b) => (b.usos || 0) - (a.usos || 0))
+        .slice(0, 7)
+        .map(c => {
+          const pct = Math.round(((c.usos || 1) / total) * 100);
+          const barW = Math.round(((c.usos || 1) / maxUsos) * 100);
+          const bCls = pct >= 18 ? '' : pct >= 10 ? 'mid' : 'low';
+          return `
+            <div class="rank-row" onclick="insertarDesdeRanking('${c.texto.replace(/'/g, "\\'")}', '${c.turno}')">
+              <div style="flex:1;min-width:0;">
+                <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${c.texto}</div>
+                <div class="bar ${bCls}"><i style="width:${barW}%"></i></div>
+              </div>
+              <strong style="color:var(--info);font-size:0.74rem;">${pct}%</strong>
+            </div>
+          `;
+        }).join('');
+    }
+
+    function insertarDesdeRanking(texto, turno) {
+      const ta = document.getElementById('descripcion');
+      ta.value = ta.value.trim() ? `${ta.value.trim()}\n${texto}` : `${turno || 'Turno noche:'}\n${texto}`;
+      renderPreview();
+    }
+
+    function buildTexto() {
+      return [
+        `BUS: ${document.getElementById('bus').value.trim() || 'SIN-BUS'} | PREVENTIVO: ${document.getElementById('kmNivel').value}`,
+        '', 'Descripcion:', document.getElementById('descripcion').value.trim() || '-',
+        '', 'Novedades:', document.getElementById('novedades').value.trim() || '-',
+        '', 'Baterias:', document.getElementById('baterias').value.trim() || '-'
+      ].join('\n');
+    }
+
+    function actualizarKPIs(texto) {
+      const descLineas = document.getElementById('descripcion').value.split('\n').map(l => l.trim())
+        .filter(l => l && !/^turno\s+(noche|dia|d[ií]a):$/i.test(l));
+      document.getElementById('kpiDesc').textContent = descLineas.length;
+
+      let sec = '', prog = 0, corr = 0;
+      for (const raw of document.getElementById('novedades').value.split('\n')) {
+        const l = raw.trim();
+        if (!l) continue;
+        if (/^a\s*programar:?$/i.test(l)) { sec = 'prog'; continue; }
+        if (/^corregido:?$/i.test(l)) { sec = 'corr'; continue; }
+        if (sec === 'prog') prog++; else if (sec === 'corr') corr++;
+      }
+      document.getElementById('kpiProg').textContent = prog;
+      document.getElementById('kpiCorr').textContent = corr;
+      document.getElementById('kpiChars').textContent = texto.length;
+      document.getElementById('kpiHist').textContent = loadJSON(KEY_HIST, []).length;
+    }
+
+    function renderPreview() {
+      const texto = buildTexto();
+      document.getElementById('preview').textContent = texto;
+      actualizarKPIs(texto);
+    }
+
+    async function copiarSolo() { await navigator.clipboard.writeText(buildTexto()); toast('Copiado'); }
+
+    async function copiarYGuardar() {
+      const texto = buildTexto();
+      await navigator.clipboard.writeText(texto);
+      aprenderLineas('descripcion', document.getElementById('descripcion').value);
+      aprenderLineas('novedades', document.getElementById('novedades').value);
+
+      const hist = loadJSON(KEY_HIST, []);
+      hist.unshift({
+        fecha: new Date().toLocaleString('es-CO'),
+        bus: document.getElementById('bus').value.trim() || 'SIN-BUS',
+        km: document.getElementById('kmNivel').value,
+        desc: document.getElementById('descripcion').value,
+        nov: document.getElementById('novedades').value,
+        bat: document.getElementById('baterias').value,
+        texto
+      });
+      saveJSON(KEY_HIST, hist.slice(0, 500));
+      renderRanking();
+      renderHistorial();
+      actualizarKPIs(texto);
+      toast('Copiado, guardado y aprendido');
+    }
+
+    function cargarDesdeHistorial(idx) {
+      const item = window._histFiltrado?.[idx];
+      if (!item) return;
+      document.getElementById('bus').value = item.bus;
+      document.getElementById('kmNivel').value = item.km;
+      document.getElementById('descripcion').value = item.desc || '';
+      document.getElementById('novedades').value = item.nov || '';
+      document.getElementById('baterias').value = item.bat || '';
+      renderPreview();
+      toast('Registro cargado');
+    }
+
+    function renderHistorial() {
+      const busInput = document.getElementById('bus').value.trim().toLowerCase();
+      const q = (document.getElementById('filtroHist').value || '').trim().toLowerCase();
+      const km = document.getElementById('filtroHistKm').value;
+      const all = loadJSON(KEY_HIST, []);
+      const items = all.filter(h => {
+        if (km && h.km !== km) return false;
+        if (q) return h.bus.toLowerCase().includes(q) || h.km.toLowerCase().includes(q);
+        if (busInput) return h.bus.toLowerCase().includes(busInput);
+        return true;
+      }).slice(0, 40);
+      window._histFiltrado = items;
+      document.getElementById('histLabel').textContent = `${items.length} / ${all.length}`;
+      document.getElementById('historialLista').innerHTML = items.length ? items.map((h, i) => `
+        <div class="hist-item">
+          <div class="hist-meta">
+            <span><strong>BUS ${h.bus}</strong> · ${h.km} · ${h.fecha}</span>
+            <button class="btn-mini" onclick="cargarDesdeHistorial(${i})">Cargar</button>
+          </div>
+          <div style="white-space:pre-wrap;color:#cbd5e1;max-height:90px;overflow:auto;">${h.texto}</div>
+        </div>
+      `).join('') : '<div style="color:var(--muted);font-size:0.8rem;">Sin registros que coincidan.</div>';
+    }
+
+    function limpiarUno(id) { document.getElementById(id).value = ''; renderPreview(); }
+    function limpiarCampos() { ['descripcion', 'novedades', 'baterias'].forEach(id => document.getElementById(id).value = ''); renderPreview(); }
+
+    function exportarRelevo() {
+      const payload = { exportadoEn: new Date().toISOString(), frases: getFrases(), corpus: getCorpus(), historial: loadJSON(KEY_HIST, []) };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'relevo-mp-completo.json'; a.click();
+    }
+
+    function importarRelevo(ev) {
+      const file = ev.target.files[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const d = JSON.parse(reader.result);
+          if (Array.isArray(d.frases)) {
+            const cur = getFrases();
+            d.frases.forEach(f => { if (!cur.some(a => a.turno === f.turno && a.texto.toLowerCase() === f.texto.toLowerCase())) cur.push(f); });
+            saveJSON(KEY_FRASES, cur); renderChips();
+          }
+          if (Array.isArray(d.corpus)) {
+            const cur = getCorpus();
+            d.corpus.forEach(x => {
+              const hit = cur.find(c => c.area === x.area && norm(c.texto) === norm(x.texto));
+              if (hit) hit.usos = Math.max(hit.usos || 0, x.usos || 0); else cur.push(x);
+            });
+            saveJSON(KEY_CORPUS, cur); renderRanking();
+          }
+          if (Array.isArray(d.historial)) {
+            saveJSON(KEY_HIST, [...d.historial, ...loadJSON(KEY_HIST, [])].slice(0, 500));
+            renderHistorial();
+          }
+          toast('Relevo completo importado');
+        } catch { alert('Archivo JSON inválido.'); }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportarCSV() {
+      const rows = loadJSON(KEY_HIST, []);
+      const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const csv = ['fecha,bus,km,texto'].concat(rows.map(r => [r.fecha, r.bus, r.km, r.texto].map(esc).join(','))).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'historial-mp.csv'; a.click();
+    }
+
+    function renderAll() { renderPreview(); renderHistorial(); }
+    renderChips();
+    renderRanking();
+    renderAll();
+  </script>
+</body>
+</html>
